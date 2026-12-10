@@ -1,6 +1,8 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import TaskImportPage from './features/task-import/TaskImportPage.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import ProjectBoardPage from './pages/ProjectBoardPage.jsx';
+import ProjectOverviewPage from './pages/ProjectOverviewPage.jsx';
 
 const features = [
   {
@@ -116,10 +118,15 @@ function Home() {
       <section className="closing-cta"><div><p className="eyebrow">YOUR NEXT GOOD IDEA STARTS HERE</p><h2>Let’s make something<br /><span>great together.</span></h2><p>Explore the codebase, meet the contributors, and help shape what DevFlow becomes.</p></div><a className="button button-light" href="https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform">Visit DevFlow on GitHub <span>↗</span></a></section>
 
       <footer className="site-footer"><Brand /><p>Make teamwork flow naturally.</p><span>© {new Date().getFullYear()} DevFlow. Built together, in the open.</span></footer>
-    </main>
-  );
-}
-
 export default function App() {
-  return <Routes><Route path="/" element={<ErrorBoundary><Home /></ErrorBoundary>} /><Route path="/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} /><Route path="/projects/:projectId/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} /><Route path="*" element={<ErrorBoundary><Home /></ErrorBoundary>} /></Routes>;
+  return (
+    <Routes>
+      <Route path="/" element={<ErrorBoundary><Home /></ErrorBoundary>} />
+      <Route path="/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} />
+      <Route path="/projects/:projectId/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} />
+      <Route path="/projects/:projectId" element={<ErrorBoundary><ProjectOverviewPage /></ErrorBoundary>} />
+      <Route path="/projects/:projectId/board" element={<ErrorBoundary><ProjectBoardPage /></ErrorBoundary>} />
+      <Route path="*" element={<ErrorBoundary><Home /></ErrorBoundary>} />
+    </Routes>
+  );
 }
