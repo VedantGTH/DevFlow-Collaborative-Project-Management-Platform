@@ -4,24 +4,6 @@ import ProjectStats from './ProjectStats.jsx';
 import TaskSummary from './TaskSummary.jsx';
 import { formatProjectDate, getTaskStats, getUpcomingTasks, isTaskOverdue } from './projectService.js';
 
-function TeamAvatars({ team }) {
-  if (team.length === 0) return <span>No team members assigned</span>;
-
-  return (
-    <>
-      <ul className="avatar-stack" aria-label={`Project team: ${team.map((member) => member.name).join(', ')}`}>
-        {team.map((member) => (
-          <li key={member.id || `${member.name}-${member.initials || 'member'}`}>
-            <span className={`avatar avatar-${member.color || 'blue'}`} aria-hidden="true">{member.initials || '?'}</span>
-            <span className="visually-hidden">{member.name}</span>
-          </li>
-        ))}
-      </ul>
-      <span>{team.length} members</span>
-    </>
-  );
-}
-
 export default function ProjectOverview({ project }) {
   const stats = getTaskStats(project.tasks);
   const openTasks = getUpcomingTasks(project.tasks);
@@ -34,23 +16,14 @@ export default function ProjectOverview({ project }) {
 
       <section className="project-heading" aria-labelledby="project-title">
         <div>
-          <p className="eyebrow"><span className="demo-data-label">DEMO DATA</span> {project.code || project.id} <span aria-hidden="true">·</span> PROJECT OVERVIEW</p>
+          <p className="eyebrow">PROJECT OVERVIEW</p>
           <div className="title-line">
             <h1 id="project-title">{project.name}</h1>
-            <span className="project-status"><span aria-hidden="true" />{project.status || 'Active'}</span>
+            <span className={`project-status project-status-${project.status.toLowerCase()}`}>
+              <span aria-hidden="true" />{project.status}
+            </span>
           </div>
           <p className="project-description">{project.description || 'No description has been added for this project yet.'}</p>
-          <div className="project-meta">
-            <div className="team-meta">
-              <TeamAvatars team={project.team} />
-            </div>
-            {project.dueDate && (
-              <>
-                <span className="meta-divider" aria-hidden="true" />
-                <time className="due-meta" dateTime={project.dueDate}>Due {formatProjectDate(project.dueDate)}</time>
-              </>
-            )}
-          </div>
         </div>
         <Link className="primary board-button" to={`/projects/${project.id}/board`}>
           Open project board <span aria-hidden="true">→</span>
@@ -63,7 +36,9 @@ export default function ProjectOverview({ project }) {
         <section className="panel milestones-panel" aria-labelledby="milestones-title">
           <div className="panel-heading">
             <div><p className="section-kicker">PROJECT TIMELINE</p><h2 id="milestones-title">Milestones</h2></div>
-            <span className="section-count">{project.milestones.length} milestones</span>
+            <span className="section-count">
+              {project.milestones === null ? 'Tracking unavailable' : `${project.milestones.length} milestones`}
+            </span>
           </div>
           <MilestoneList milestones={project.milestones} tasks={project.tasks} />
         </section>
@@ -98,7 +73,7 @@ export default function ProjectOverview({ project }) {
                     {task.priority || 'Unspecified'}
                   </span>
                   <span className="upcoming-assignee">
-                    <span className="assignee-avatar" aria-hidden="true">{task.initials || '?'}</span>
+                    {task.initials && <span className="assignee-avatar" aria-hidden="true">{task.initials}</span>}
                     {task.assignee || 'Unassigned'}
                   </span>
                   {task.dueDate ? (

@@ -1,6 +1,10 @@
 import { formatProjectDate, getMilestoneStats } from './projectService.js';
 
 export default function MilestoneList({ milestones, tasks }) {
+  if (milestones === null) {
+    return <p className="empty-state">Milestone tracking is not available for this project.</p>;
+  }
+
   if (milestones.length === 0) {
     return <p className="empty-state">No milestones are planned for this project yet.</p>;
   }

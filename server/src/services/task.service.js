@@ -1,4 +1,6 @@
 import { prisma as defaultPrisma } from '../config/database.js';
+import { projectAccessWhere } from './project.service.js';
+import { createHttpError } from '../utils/http-error.js';
 
 const ELEVATED_ROLES = new Set(['OWNER', 'ADMIN']);
 
@@ -7,6 +9,55 @@ function httpError(statusCode, message, code) {
   error.statusCode = statusCode;
   error.code = code;
   return error;
+}
+
+export async function listProjectTasks(
+  { projectId, userId, skip = 0, take = 20 },
+  db = defaultPrisma,
+) {
+  if (typeof userId !== 'string' || userId.trim().length === 0) {
+    throw createHttpError(401, 'UNAUTHENTICATED', 'Authentication required');
+  }
+
+  const project = await db.project.findFirst({
+    where: projectAccessWhere(projectId, userId),
+    select: { id: true },
+  });
+  if (!project) {
+    throw createHttpError(404, 'PROJECT_NOT_FOUND', 'Project not found');
+  }
+
+  const where = {
+    projectId: project.id,
+    deletedAt: null,
+    project: {
+      organization: {
+        memberships: {
+          some: { userId },
+        },
+      },
+    },
+  };
+  const [items, total] = await Promise.all([
+    db.task.findMany({
+      where,
+      skip,
+      take,
+      orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        projectId: true,
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        dueDate: true,
+        assignee: { select: { name: true } },
+      },
+    }),
+    db.task.count({ where }),
+  ]);
+  return { items, total };
 }
 
 /**

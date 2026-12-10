@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validateRequest } from '../middleware/validate-request.js';
-import { createDeleteTaskController } from '../controllers/task.controller.js';
+import { createDeleteTaskController, createListProjectTasksController } from '../controllers/task.controller.js';
 import { createCommentController } from '../controllers/comment.controller.js';
 import { taskCommentParamsSchema, createCommentSchema, commentQuerySchema } from '../schemas/comment.schema.js';
 
@@ -14,6 +14,11 @@ const paramsSchema = z.object({
 const querySchema = z.object({
   organizationId: uuid.optional(),
 });
+const projectParamsSchema = z.object({ projectId: uuid }).strict();
+const paginationQuerySchema = z.object({
+  page: z.string().optional(),
+  limit: z.string().optional(),
+}).strict();
 
 function validateOrganizationHeader(req, res, next) {
   const organizationId = req.get('x-organization-id');
@@ -37,10 +42,13 @@ function validateOrganizationHeader(req, res, next) {
  * The projectId route parameter, when present, is checked against the task's
  * persisted project by the service before authorization or mutation.
  */
-export function createTaskRouter(service) {
+export function createTaskRouter(service, { authenticate = requireAuth } = {}) {
   const router = Router({ mergeParams: true });
   const controller = createDeleteTaskController(
     service ? { deleteTask: (args) => service.deleteTask(args) } : undefined,
+  );
+  const listTasksController = createListProjectTasksController(
+    service ? { listProjectTasks: (args) => service.listProjectTasks(args) } : undefined,
   );
   const commentController = createCommentController(service ? {
     createComment: (args) => service.createComment(args),
@@ -53,6 +61,14 @@ export function createTaskRouter(service) {
     validateRequest({ params: paramsSchema, query: querySchema }),
     validateOrganizationHeader,
     controller,
+  );
+
+  router.get(
+    '/',
+    (req, _res, next) => (req.params.projectId ? next() : next('route')),
+    authenticate,
+    validateRequest({ params: projectParamsSchema, query: paginationQuerySchema }),
+    listTasksController,
   );
 
   // Comment authorization derives tenant scope from Task -> Project -> Organization

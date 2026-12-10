@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-export default function ProjectLoadState({ status, onRetry, resource = 'project' }) {
+export default function ProjectLoadState({ status, onRetry, error, resource = 'project' }) {
   if (status === 'loading') {
     return (
       <section className="project-load-state" role="status" aria-live="polite">
@@ -16,7 +16,7 @@ export default function ProjectLoadState({ status, onRetry, resource = 'project'
       <section className="project-load-state" aria-labelledby="project-not-found-title">
         <p className="eyebrow">PROJECT UNAVAILABLE</p>
         <h1 id="project-not-found-title">Project not found</h1>
-        <p>No demo project matches this address. Check the URL or return to the workspace.</p>
+        <p>No project is available at this address, or you do not have access. Check the URL or return to the workspace.</p>
         <Link className="primary" to="/">Return to DevFlow</Link>
       </section>
     );
@@ -25,8 +25,8 @@ export default function ProjectLoadState({ status, onRetry, resource = 'project'
   return (
     <section className="project-load-state" role="alert" aria-labelledby="project-load-error-title">
       <p className="eyebrow">PROJECT UNAVAILABLE</p>
-      <h1 id="project-load-error-title">We couldn't load this {resource}.</h1>
-      <p>Please try again. If the problem continues, return to the workspace.</p>
+      <h1 id="project-load-error-title">We could not load this {resource}.</h1>
+      <p>{error?.message || 'Please try again. If the problem continues, return to the workspace.'}</p>
       <div className="load-state-actions">
         <button className="primary" type="button" onClick={onRetry}>Try again</button>
         <Link className="secondary" to="/">Return to DevFlow</Link>

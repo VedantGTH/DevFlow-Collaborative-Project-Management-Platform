@@ -13,7 +13,7 @@ export default function ProjectBoard({ project }) {
       </nav>
       <section className="project-heading board-heading" aria-labelledby="board-title">
         <div>
-          <p className="eyebrow"><span className="demo-data-label">DEMO DATA</span> {project.code || project.id} <span aria-hidden="true">·</span> PROJECT BOARD</p>
+          <p className="eyebrow">PROJECT BOARD</p>
           <h1 id="board-title">{project.name} board</h1>
           <p className="project-description">Track tasks as they move from planning to completion.</p>
         </div>
@@ -38,14 +38,14 @@ export default function ProjectBoard({ project }) {
                   return (
                     <li className="board-task-card" key={task.id}>
                       <div className="board-task-topline">
-                        <span className="task-code">{task.id.toUpperCase()}</span>
+                        <span className="task-code">{task.id.slice(0, 8).toUpperCase()}</span>
                         <span className={`priority-label priority-${(task.priority || 'unspecified').toLowerCase()}`}>
                           {task.priority || 'Unspecified'}
                         </span>
                       </div>
                       <h3>{task.title}</h3>
                       <div className="board-task-footer">
-                        <span className="assignee-avatar" aria-hidden="true">{task.initials || '?'}</span>
+                        {task.initials && <span className="assignee-avatar" aria-hidden="true">{task.initials}</span>}
                         <span>{task.assignee || 'Unassigned'}</span>
                         {task.dueDate && (
                           <time className={overdue ? 'overdue-date' : ''} dateTime={task.dueDate}>

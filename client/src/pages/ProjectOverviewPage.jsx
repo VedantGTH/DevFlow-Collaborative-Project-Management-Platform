@@ -9,10 +9,10 @@ export default function ProjectOverviewPage() {
   const state = useProjectOverview(projectId);
 
   return (
-    <AppLayout projectId={projectId}>
+    <AppLayout projectId={projectId} workspaceName={state.project?.organization.name}>
       {state.status === 'success'
         ? <ProjectOverview project={state.project} />
-        : <ProjectLoadState status={state.status} onRetry={state.retry} />}
+        : <ProjectLoadState status={state.status} onRetry={state.retry} error={state.error} />}
     </AppLayout>
   );
 }

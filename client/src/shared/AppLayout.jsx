@@ -1,6 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 
-export default function AppLayout({ children, projectId }) {
+export default function AppLayout({ children, projectId, workspaceName }) {
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -11,7 +11,7 @@ export default function AppLayout({ children, projectId }) {
         </nav>
         <div className="workspace-label">
           <span className="workspace-dot" aria-hidden="true" />
-          <span>Acme workspace · Demo</span>
+          <span>{workspaceName || 'Project workspace'}</span>
         </div>
       </header>
       <main className="app-content">{children}</main>

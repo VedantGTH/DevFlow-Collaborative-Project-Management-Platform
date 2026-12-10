@@ -9,10 +9,10 @@ export default function ProjectBoardPage() {
   const state = useProjectOverview(projectId);
 
   return (
-    <AppLayout projectId={projectId}>
+    <AppLayout projectId={projectId} workspaceName={state.project?.organization.name}>
       {state.status === 'success'
         ? <ProjectBoard project={state.project} />
-        : <ProjectLoadState status={state.status} onRetry={state.retry} resource="board" />}
+        : <ProjectLoadState status={state.status} onRetry={state.retry} error={state.error} resource="board" />}
     </AppLayout>
   );
 }

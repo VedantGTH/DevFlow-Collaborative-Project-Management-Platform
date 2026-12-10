@@ -1,4 +1,4 @@
-import { demoProjects } from './demoProjects.js';
+import { ApiError, apiRequest } from '../../lib/api.js';
 
 export const TASK_STATUSES = [
   { id: 'todo', label: 'To do' },
@@ -8,6 +8,11 @@ export const TASK_STATUSES = [
 
 const taskStatusLabels = new Set(TASK_STATUSES.map(({ label }) => label));
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+const API_TASK_STATUSES = new Map([
+  ['TODO', 'To do'],
+  ['IN_PROGRESS', 'In progress'],
+  ['DONE', 'Done']
+]);
 
 function assertDateOnly(value, label) {
   if (value == null) return;
@@ -28,19 +33,13 @@ export function validateProject(project) {
   if (typeof project.id !== 'string' || !project.id.trim() || typeof project.name !== 'string' || !project.name.trim()) {
     throw new TypeError('Project data requires an ID and name.');
   }
-  if (!Array.isArray(project.tasks) || !Array.isArray(project.milestones)) {
-    throw new TypeError('Project tasks and milestones must be arrays.');
+  if (!Array.isArray(project.tasks) || (!Array.isArray(project.milestones) && project.milestones !== null)) {
+    throw new TypeError('Project tasks must be an array and milestones must be an array or null.');
   }
-  if (project.team != null && !Array.isArray(project.team)) {
-    throw new TypeError('Project team must be an array.');
+  if (!project.organization || typeof project.organization.id !== 'string' || typeof project.organization.name !== 'string') {
+    throw new TypeError('Project data requires its organization.');
   }
   assertDateOnly(project.dueDate, `Project "${project.id}" due date`);
-  for (const member of project.team ?? []) {
-    if (!member || typeof member.name !== 'string' || !member.name.trim()) {
-      throw new TypeError(`Project "${project.id}" contains an invalid team member.`);
-    }
-  }
-
   const taskIds = new Set();
   for (const task of project.tasks) {
     if (!task || typeof task.id !== 'string' || !task.id.trim() || taskIds.has(task.id)) {
@@ -55,7 +54,7 @@ export function validateProject(project) {
 
   const milestoneIds = new Set();
   const milestoneTaskIds = new Set();
-  for (const milestone of project.milestones) {
+  for (const milestone of project.milestones ?? []) {
     if (!milestone || typeof milestone.id !== 'string' || !milestone.id.trim() || milestoneIds.has(milestone.id)) {
       throw new TypeError(`Project "${project.id}" contains an invalid or duplicate milestone ID.`);
     }
@@ -75,20 +74,121 @@ export function validateProject(project) {
     milestoneIds.add(milestone.id);
   }
 
+  return { ...project, description: typeof project.description === 'string' ? project.description : '' };
+}
+
+function getApiData(response, key) {
+  if (
+    response?.success !== true ||
+    !response.data ||
+    typeof response.data !== 'object' ||
+    Array.isArray(response.data) ||
+    !(key in response.data)
+  ) {
+    throw new TypeError(`The project API response is missing "${key}".`);
+  }
+  return response.data[key];
+}
+
+function getTaskPage(response, page) {
+  const items = getApiData(response, 'items');
+  const pagination = response.data.pagination;
+  if (
+    !Array.isArray(items) ||
+    !pagination ||
+    pagination.page !== page ||
+    !Number.isInteger(pagination.totalPages) ||
+    pagination.totalPages < 0 ||
+    typeof pagination.hasNextPage !== 'boolean' ||
+    (pagination.hasNextPage && (page >= pagination.totalPages || items.length === 0))
+  ) {
+    throw new TypeError('The project task API returned invalid pagination data.');
+  }
+  return { items, hasNextPage: pagination.hasNextPage };
+}
+
+function toDateOnly(value, label) {
+  if (value == null) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} is not a valid date.`);
+  return date.toISOString().slice(0, 10);
+}
+
+function formatApiEnum(value, label) {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new TypeError(`${label} must be a non-empty string.`);
+  }
+  return value.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function getInitials(name) {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1
+    ? `${parts[0][0]}${parts.at(-1)[0]}`.toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase();
+}
+
+function mapApiTask(task) {
+  if (!task || typeof task !== 'object' || Array.isArray(task)) {
+    throw new TypeError('Task data must be an object.');
+  }
+  const status = API_TASK_STATUSES.get(task.status);
+  if (!status) throw new TypeError(`Task "${task.id}" has an unsupported status.`);
+  if (
+    task.assignee != null &&
+    (typeof task.assignee !== 'object' || typeof task.assignee.name !== 'string' || !task.assignee.name.trim())
+  ) {
+    throw new TypeError(`Task "${task.id}" has invalid assignee data.`);
+  }
+  const assignee = typeof task.assignee?.name === 'string' ? task.assignee.name : null;
+
   return {
-    ...project,
-    description: typeof project.description === 'string' ? project.description : '',
-    team: project.team ?? []
+    id: task.id,
+    title: task.title,
+    status,
+    priority: task.priority ? formatApiEnum(task.priority, `Task "${task.id}" priority`) : null,
+    dueDate: toDateOnly(task.dueDate, `Task "${task.id}" due date`),
+    assignee,
+    initials: assignee ? getInitials(assignee) : null
   };
 }
 
 export async function getProjectById(projectId, { signal } = {}) {
   if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError');
-  await Promise.resolve();
-  if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError');
+  if (typeof projectId !== 'string' || !projectId.trim()) {
+    throw new TypeError('A project ID is required.');
+  }
 
-  const project = demoProjects.find((item) => item.id === projectId);
-  return project ? validateProject(project) : null;
+  const encodedProjectId = encodeURIComponent(projectId);
+  try {
+    const projectResponse = await apiRequest(`/projects/${encodedProjectId}`, { signal });
+    const project = getApiData(projectResponse, 'project');
+    const tasks = [];
+    let page = 1;
+    let hasNextPage = true;
+    while (hasNextPage) {
+      const tasksResponse = await apiRequest(
+        `/projects/${encodedProjectId}/tasks?page=${page}&limit=100`,
+        { signal },
+      );
+      const taskPage = getTaskPage(tasksResponse, page);
+      tasks.push(...taskPage.items);
+      hasNextPage = taskPage.hasNextPage;
+      page += 1;
+    }
+
+    return validateProject({
+      ...project,
+      status: formatApiEnum(project.status, 'Project status'),
+      tasks: tasks.map(mapApiTask),
+      milestones: null
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404 && error.code === 'PROJECT_NOT_FOUND') {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export function getTaskStats(tasks, now = new Date()) {
